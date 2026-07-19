@@ -9,7 +9,7 @@ import '../models/booking.model.dart';
 
 class ApiService {
   static String get baseUrl {
-    return 'https://event-booking-platform-kfsh.onrender.com/api';
+    return 'https://event-booking-platform-k1sh.onrender.com/api';
   }
 
   static Future<String?> getToken() async {
