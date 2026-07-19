@@ -459,6 +459,7 @@ export default function Admin() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 sx={{ flex: 1 }}
+                // @ts-ignore
                 InputProps={{
                   startAdornment: <Search size={16} style={{ marginRight: 8, color: '#9ca3af' }} />
                 }}
@@ -561,7 +562,7 @@ export default function Admin() {
           </DialogTitle>
           <DialogContent dividers>
             <Grid container spacing={3}>
-              <Grid item xs={12}>
+              <Grid size={{ xs: 12 }}>
                 <TextField
                   fullWidth
                   label="Event Title *"
@@ -571,7 +572,7 @@ export default function Admin() {
                 />
               </Grid>
 
-              <Grid item xs={12}>
+              <Grid size={{ xs: 12 }}>
                 <TextField
                   fullWidth
                   multiline
@@ -583,7 +584,7 @@ export default function Admin() {
                 />
               </Grid>
 
-              <Grid item xs={12} sm={6}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <FormControl fullWidth>
                   <InputLabel id="venue-select-label">Venue *</InputLabel>
                   <Select
@@ -601,7 +602,7 @@ export default function Admin() {
                 </FormControl>
               </Grid>
 
-              <Grid item xs={12} sm={6}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <FormControl fullWidth>
                   <InputLabel id="category-select-label">Category *</InputLabel>
                   <Select
@@ -619,7 +620,7 @@ export default function Admin() {
                 </FormControl>
               </Grid>
 
-              <Grid item xs={12} sm={4}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   type="number"
@@ -629,7 +630,7 @@ export default function Admin() {
                 />
               </Grid>
 
-              <Grid item xs={12} sm={4}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   placeholder="YYYY-MM-DD"
@@ -639,7 +640,7 @@ export default function Admin() {
                 />
               </Grid>
 
-              <Grid item xs={12} sm={4}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   placeholder="HH:MM"
@@ -649,7 +650,7 @@ export default function Admin() {
                 />
               </Grid>
 
-              <Grid item xs={12} sm={4}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   label="Duration (e.g. 2h 30m)"
@@ -658,7 +659,7 @@ export default function Admin() {
                 />
               </Grid>
 
-              <Grid item xs={12} sm={4}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <FormControl fullWidth>
                   <InputLabel>Age Restriction</InputLabel>
                   <Select
@@ -674,7 +675,7 @@ export default function Admin() {
                 </FormControl>
               </Grid>
 
-              <Grid item xs={12} sm={4}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   label="Languages"
@@ -683,7 +684,7 @@ export default function Admin() {
                 />
               </Grid>
 
-              <Grid item xs={12} sm={6}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
                   label="Facilities (comma-separated)"
@@ -692,7 +693,7 @@ export default function Admin() {
                 />
               </Grid>
 
-              <Grid item xs={12} sm={3}>
+              <Grid size={{ xs: 12, sm: 3 }}>
                 <TextField
                   fullWidth
                   type="number"
@@ -702,7 +703,7 @@ export default function Admin() {
                 />
               </Grid>
 
-              <Grid item xs={12} sm={3}>
+              <Grid size={{ xs: 12, sm: 3 }}>
                 <TextField
                   fullWidth
                   type="number"
@@ -712,7 +713,7 @@ export default function Admin() {
                 />
               </Grid>
 
-              <Grid item xs={12} sm={9}>
+              <Grid size={{ xs: 12, sm: 9 }}>
                 <TextField
                   fullWidth
                   placeholder="https://..."
@@ -722,14 +723,14 @@ export default function Admin() {
                 />
               </Grid>
 
-              <Grid item xs={12} sm={3} sx={{ display: 'flex', alignItems: 'center' }}>
+              <Grid size={{ xs: 12, sm: 3 }} sx={{ display: 'flex', alignItems: 'center' }}>
                 <Button fullWidth variant="outlined" color="secondary" onClick={handleImageUploadMock}>
                   Upload File
                 </Button>
               </Grid>
 
               {/* FAQs, Terms, Refund Policy fields */}
-              <Grid item xs={12} sm={4}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   label="FAQs (Optional)"
@@ -738,7 +739,7 @@ export default function Admin() {
                   onChange={(e) => setFormFAQs(e.target.value)}
                 />
               </Grid>
-              <Grid item xs={12} sm={4}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   label="Terms & Conditions"
@@ -747,7 +748,7 @@ export default function Admin() {
                   onChange={(e) => setFormTerms(e.target.value)}
                 />
               </Grid>
-              <Grid item xs={12} sm={4}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   label="Refund Policy"
