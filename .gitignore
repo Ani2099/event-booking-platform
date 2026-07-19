@@ -46,3 +46,5 @@ package-lock.json
 *.iml
 android/key.properties
 ios/Flutter/ephemeral/
+.kotlin/
+**/android/.kotlin/
