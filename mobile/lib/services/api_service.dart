@@ -9,10 +9,7 @@ import '../models/booking.model.dart';
 
 class ApiService {
   static String get baseUrl {
-    if (!kIsWeb && Platform.isAndroid) {
-      return 'http://192.168.31.44:5000/api';
-    }
-    return 'http://localhost:5000/api';
+    return 'https://event-booking-platform-kfsh.onrender.com/api';
   }
 
   static Future<String?> getToken() async {
