@@ -1,0 +1,140 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String
+  name          String
+  role          String         @default("USER") // "USER", "ORGANIZER", "ADMIN"
+  loyaltyPoints Int            @default(0)
+  createdAt     DateTime       @default(now())
+  bookings      Booking[]
+  reviews       Review[]
+  notifications Notification[]
+  events        Event[]        @relation("OrganizerEvents")
+}
+
+model Category {
+  id     String  @id @default(uuid())
+  name   String  @unique
+  icon   String  // Lucide icon name or emoji
+  events Event[]
+}
+
+model Venue {
+  id        String  @id @default(uuid())
+  name      String
+  address   String
+  latitude  Float
+  longitude Float
+  capacity  Int
+  events    Event[]
+}
+
+model Event {
+  id             String     @id @default(uuid())
+  title          String
+  description    String
+  coverImage     String
+  galleryUrls    String     // JSON array represented as a string or comma-separated values
+  price          Float
+  date           String     // ISO String or date format
+  time           String     // Start time, e.g. "19:00"
+  duration       String     // e.g. "2h 30m"
+  ageRestriction String     @default("All Ages")
+  languages      String     @default("English")
+  facilities     String     @default("Parking, Food Stall, Restrooms")
+  organizerId    String
+  organizer      User       @relation("OrganizerEvents", fields: [organizerId], references: [id], onDelete: Cascade)
+  venueId        String
+  venue          Venue      @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  categoryId     String
+  category       Category   @relation(fields: [categoryId], references: [id])
+  ticketTypes    String     // JSON array of ticket types (VIP, Gold, etc.)
+  createdAt      DateTime   @default(now())
+  bookings       Booking[]
+  reviews        Review[]
+  seatLayouts    SeatLayout[]
+  holds          Hold[]
+}
+
+model SeatLayout {
+  id           String @id @default(uuid())
+  eventId      String @unique
+  event        Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  rows         Int    @default(10)
+  cols         Int    @default(12)
+  vipRows      String @default("A,B")      // VIP rows list
+  premiumRows  String @default("C,D,E")    // Premium rows list
+  goldRows     String @default("F,G,H")    // Gold rows list
+  silverRows   String @default("I,J")      // Silver rows list
+  blockedSeats String @default("")         // Comma separated row-col values, e.g. "A-1,B-2"
+}
+
+model Booking {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId       String
+  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  seats         String   // Comma separated seats e.g., "A-1,A-2"
+  ticketType    String   // e.g., "VIP", "Premium"
+  quantity      Int
+  subtotal      Float
+  taxes         Float
+  discount      Float    @default(0)
+  totalPrice    Float
+  status        String   @default("CONFIRMED") // "PENDING", "CONFIRMED", "CANCELLED"
+  qrCode        String   // Base64 or SVG text for rendering
+  createdAt     DateTime @default(now())
+}
+
+model Hold {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  seatIds   String   // Comma separated seats e.g. "A-1,A-2"
+  expiresAt DateTime
+  userId    String
+  createdAt DateTime @default(now())
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String
+  replies   String   @default("") // JSON string for nested comments/replies
+  createdAt DateTime @default(now())
+}
+
+model Coupon {
+  id             String   @id @default(uuid())
+  code           String   @unique
+  discountType   String   @default("PERCENT") // "PERCENT", "FIXED"
+  discountValue  Float
+  minOrderValue  Float    @default(0)
+  maxDiscount    Float    @default(1000)
+  expiresAt      DateTime
+  isActive       Boolean  @default(true)
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message   String
+  isRead    Boolean  @default(false)
+  type      String   @default("INFO") // "INFO", "ALERT", "OFFER"
+  createdAt DateTime @default(now())
+}

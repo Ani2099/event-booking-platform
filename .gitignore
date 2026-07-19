@@ -1,0 +1,48 @@
+# Dependency directories
+node_modules/
+jspm_packages/
+web_components/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+.docusaurus/
+.serverless/
+.fusebox/
+.dynamodb/
+
+# Local databases and locks
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+package-lock.json
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.env
+
+# IDEs and editors
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.DS_Store
+
+# Flutter/Mobile specific ignores
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+*.iml
+android/key.properties
+ios/Flutter/ephemeral/
