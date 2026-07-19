@@ -1,12 +1,11 @@
 import { Router, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { authMiddleware, requireRole, AuthenticatedRequest } from '../middlewares/authMiddleware';
 import { aiService } from '../services/aiService';
 import { cacheService } from '../services/cacheService';
 import { realTimeBus } from '../services/eventBus';
+import { prisma } from '../services/db';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Get Categories
 router.get('/categories', async (req, res, next) => {

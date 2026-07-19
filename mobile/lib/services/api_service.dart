@@ -1,20 +1,34 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/user.model.dart';
 import '../models/event.model.dart';
 import '../models/booking.model.dart';
 
 class ApiService {
+  static const _storage = FlutterSecureStorage();
+
   static String get baseUrl {
     return 'https://event-booking-platform-k1sh.onrender.com/api';
   }
 
   static Future<String?> getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('auth_token');
+    return await _storage.read(key: 'auth_token');
+  }
+
+  static Future<String?> getRefreshToken() async {
+    return await _storage.read(key: 'refresh_token');
+  }
+
+  static Future<void> saveTokens(String token, String refreshToken) async {
+    await _storage.write(key: 'auth_token', value: token);
+    await _storage.write(key: 'refresh_token', value: refreshToken);
+  }
+
+  static Future<void> clearTokens() async {
+    await _storage.delete(key: 'auth_token');
+    await _storage.delete(key: 'refresh_token');
   }
 
   static Future<Map<String, String>> _headers() async {
@@ -28,6 +42,83 @@ class ApiService {
     return headers;
   }
 
+  // Resilient requests that automatically refresh expired tokens
+  static Future<http.Response> _authenticatedRequest(
+    String method,
+    String url, {
+    Map<String, String>? headers,
+    dynamic body,
+  }) async {
+    var reqHeaders = await _headers();
+    if (headers != null) {
+      reqHeaders.addAll(headers);
+    }
+
+    late http.Response res;
+    try {
+      if (method == 'GET') {
+        res = await http.get(Uri.parse(url), headers: reqHeaders);
+      } else if (method == 'POST') {
+        res = await http.post(Uri.parse(url), headers: reqHeaders, body: body);
+      } else if (method == 'PUT') {
+        res = await http.put(Uri.parse(url), headers: reqHeaders, body: body);
+      } else if (method == 'DELETE') {
+        res = await http.delete(Uri.parse(url), headers: reqHeaders);
+      } else {
+        throw Exception('Invalid HTTP method: $method');
+      }
+
+      if (res.statusCode == 401) {
+        // Access token expired, attempt to refresh
+        final refreshSuccess = await refreshAccessToken();
+        if (refreshSuccess) {
+          // Re-query new headers and retry request
+          reqHeaders = await _headers();
+          if (headers != null) {
+            reqHeaders.addAll(headers);
+          }
+          if (method == 'GET') {
+            res = await http.get(Uri.parse(url), headers: reqHeaders);
+          } else if (method == 'POST') {
+            res = await http.post(Uri.parse(url), headers: reqHeaders, body: body);
+          } else if (method == 'PUT') {
+            res = await http.put(Uri.parse(url), headers: reqHeaders, body: body);
+          } else if (method == 'DELETE') {
+            res = await http.delete(Uri.parse(url), headers: reqHeaders);
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Authenticated request network failure: $e');
+      rethrow;
+    }
+    return res;
+  }
+
+  static Future<bool> refreshAccessToken() async {
+    try {
+      final refreshToken = await getRefreshToken();
+      if (refreshToken == null) return false;
+
+      final res = await http.post(
+        Uri.parse('$baseUrl/auth/refresh'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'refreshToken': refreshToken}),
+      );
+
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        await saveTokens(data['token'], data['refreshToken']);
+        return true;
+      } else {
+        await clearTokens();
+        return false;
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
   // --- Auth APIs ---
   static Future<Map<String, dynamic>> login(String email, String password) async {
     final res = await http.post(
@@ -39,7 +130,9 @@ class ApiService {
     if (res.statusCode != 200) {
       throw Exception(data['message'] ?? 'Login failed');
     }
-    return data; // contains token and user mapping
+    // Save tokens in secure storage
+    await saveTokens(data['token'], data['refreshToken']);
+    return data;
   }
 
   static Future<Map<String, dynamic>> signup(String name, String email, String password, String role) async {
@@ -52,14 +145,13 @@ class ApiService {
     if (res.statusCode != 201) {
       throw Exception(data['message'] ?? 'Registration failed');
     }
-    return data; // contains token and user mapping
+    // Save tokens in secure storage
+    await saveTokens(data['token'], data['refreshToken']);
+    return data;
   }
 
   static Future<UserModel> getProfile() async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/auth/profile'),
-      headers: await _headers(),
-    );
+    final res = await _authenticatedRequest('GET', '$baseUrl/auth/profile');
     final data = jsonDecode(res.body);
     if (res.statusCode != 200) {
       throw Exception(data['message'] ?? 'Failed to load profile');
@@ -85,7 +177,7 @@ class ApiService {
   static Future<List<EventModel>> getEvents({Map<String, String>? filters}) async {
     String query = '';
     if (filters != null && filters.isNotEmpty) {
-      query = '?' + Uri(queryParameters: filters).query;
+      query = '?${Uri(queryParameters: filters).query}';
     }
     final res = await http.get(Uri.parse('$baseUrl/events$query'));
     if (res.statusCode != 200) throw Exception('Failed to load events');
@@ -103,9 +195,9 @@ class ApiService {
   }
 
   static Future<ReviewModel> addReview(String eventId, int rating, String comment) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/events/$eventId/reviews'),
-      headers: await _headers(),
+    final res = await _authenticatedRequest(
+      'POST',
+      '$baseUrl/events/$eventId/reviews',
       body: jsonEncode({'rating': rating, 'comment': comment}),
     );
     final data = jsonDecode(res.body);
@@ -116,9 +208,9 @@ class ApiService {
   }
 
   static Future<String> generateAIDescription(String title, String category) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/events/ai-description'),
-      headers: await _headers(),
+    final res = await _authenticatedRequest(
+      'POST',
+      '$baseUrl/events/ai-description',
       body: jsonEncode({'title': title, 'category': category}),
     );
     final data = jsonDecode(res.body);
@@ -129,9 +221,9 @@ class ApiService {
   }
 
   static Future<EventModel> createEvent(Map<String, dynamic> eventData) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/events'),
-      headers: await _headers(),
+    final res = await _authenticatedRequest(
+      'POST',
+      '$baseUrl/events',
       body: jsonEncode(eventData),
     );
     final data = jsonDecode(res.body);
@@ -143,19 +235,16 @@ class ApiService {
 
   // --- Bookings APIs ---
   static Future<List<BookingModel>> getBookings() async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/bookings'),
-      headers: await _headers(),
-    );
+    final res = await _authenticatedRequest('GET', '$baseUrl/bookings');
     if (res.statusCode != 200) throw Exception('Failed to load bookings');
     final List list = jsonDecode(res.body);
     return list.map((e) => BookingModel.fromJson(e)).toList();
   }
 
   static Future<void> holdSeats(String eventId, List<String> seatIds) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/bookings/hold'),
-      headers: await _headers(),
+    final res = await _authenticatedRequest(
+      'POST',
+      '$baseUrl/seat/lock',
       body: jsonEncode({'eventId': eventId, 'seatIds': seatIds}),
     );
     final data = jsonDecode(res.body);
@@ -165,9 +254,9 @@ class ApiService {
   }
 
   static Future<void> releaseSeats(String eventId) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/bookings/release'),
-      headers: await _headers(),
+    final res = await _authenticatedRequest(
+      'POST',
+      '$baseUrl/seat/release',
       body: jsonEncode({'eventId': eventId}),
     );
     final data = jsonDecode(res.body);
@@ -177,9 +266,9 @@ class ApiService {
   }
 
   static Future<CouponModel> verifyCoupon(String code, double amount) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/bookings/verify-coupon'),
-      headers: await _headers(),
+    final res = await _authenticatedRequest(
+      'POST',
+      '$baseUrl/bookings/verify-coupon',
       body: jsonEncode({'code': code, 'amount': amount}),
     );
     final data = jsonDecode(res.body);
@@ -206,9 +295,9 @@ class ApiService {
       body['couponCode'] = couponCode;
     }
 
-    final res = await http.post(
-      Uri.parse('$baseUrl/bookings/checkout'),
-      headers: await _headers(),
+    final res = await _authenticatedRequest(
+      'POST',
+      '$baseUrl/bookings/checkout',
       body: jsonEncode(body),
     );
     final data = jsonDecode(res.body);
@@ -219,9 +308,9 @@ class ApiService {
   }
 
   static Future<void> cancelBooking(String bookingId) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/bookings/$bookingId/cancel'),
-      headers: await _headers(),
+    final res = await _authenticatedRequest(
+      'POST',
+      '$baseUrl/bookings/$bookingId/cancel',
     );
     final data = jsonDecode(res.body);
     if (res.statusCode != 200) {
@@ -230,9 +319,9 @@ class ApiService {
   }
 
   static Future<void> transferBooking(String bookingId, String recipientEmail) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/bookings/$bookingId/transfer'),
-      headers: await _headers(),
+    final res = await _authenticatedRequest(
+      'POST',
+      '$baseUrl/bookings/$bookingId/transfer',
       body: jsonEncode({'recipientEmail': recipientEmail}),
     );
     final data = jsonDecode(res.body);
@@ -243,10 +332,7 @@ class ApiService {
 
   // --- Organizer/Admin Dashboard APIs ---
   static Future<Map<String, dynamic>> getDashboardStats() async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/dashboard/stats'),
-      headers: await _headers(),
-    );
+    final res = await _authenticatedRequest('GET', '$baseUrl/dashboard/stats');
     final data = jsonDecode(res.body);
     if (res.statusCode != 200) {
       throw Exception(data['message'] ?? 'Failed to load stats');

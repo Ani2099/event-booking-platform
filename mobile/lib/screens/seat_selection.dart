@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
+import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../constants/theme.dart';
 import '../models/event.model.dart';
 import '../services/api_service.dart';
@@ -31,9 +32,8 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
   int _timeLeft = 600; // 10 minutes in seconds
   bool _timerActive = false;
 
-  // SSE subscription & client
-  http.Client? _sseClient;
-  StreamSubscription? _sseSubscription;
+  // Socket.io client
+  IO.Socket? _socket;
   List<String> _heldSeats = [];
 
   @override
@@ -42,18 +42,27 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
     _event = widget.event;
     _bookedSeats = List.from(_event.bookedSeats);
     _refreshEventData();
-    _subscribeToRealTimeUpdates();
+    _connectSocket();
   }
 
   Future<void> _refreshEventData() async {
     try {
       final updated = await ApiService.getEventDetails(_event.id);
-      if (mounted) {
-        setState(() {
-          _event = updated;
-          _bookedSeats = List.from(updated.bookedSeats);
-          _isLoading = false;
-        });
+      
+      // Query current seat statuses
+      final res = await http.get(Uri.parse('${ApiService.baseUrl}/seat/status?eventId=${_event.id}'));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        final List booked = data['bookedSeats'] ?? [];
+        final List held = data['heldSeats'] ?? [];
+        if (mounted) {
+          setState(() {
+            _event = updated;
+            _bookedSeats = booked.map((e) => e.toString()).toList();
+            _heldSeats = held.map((e) => e.toString()).toList();
+            _isLoading = false;
+          });
+        }
       }
     } catch (e) {
       debugPrint('Failed to refresh seats: $e');
@@ -65,69 +74,57 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
     }
   }
 
-  void _subscribeToRealTimeUpdates() async {
-    try {
-      _sseSubscription?.cancel();
-      _sseClient?.close();
-      
-      _sseClient = http.Client();
-      
-      final url = '${ApiService.baseUrl}/events/${_event.id}/seat-status-stream';
-      final request = http.Request('GET', Uri.parse(url));
-      request.headers['Accept'] = 'text/event-stream';
-      request.headers['Cache-Control'] = 'no-cache';
+  void _connectSocket() {
+    final String socketUrl = ApiService.baseUrl.replaceFirst('/api', '');
+    _socket = IO.io(
+      socketUrl,
+      IO.OptionBuilder()
+          .setTransports(['websocket'])
+          .disableAutoConnect()
+          .build(),
+    );
 
-      final response = await _sseClient!.send(request);
-      
-      if (response.statusCode == 200) {
-        _sseSubscription = response.stream
-            .transform(utf8.decoder)
-            .transform(const LineSplitter())
-            .listen((line) {
-          if (line.startsWith('data:')) {
-            final dataStr = line.substring(5).trim();
-            if (dataStr.isEmpty) return;
-            try {
-              final Map<String, dynamic> data = jsonDecode(dataStr);
-              final List<dynamic> booked = data['bookedSeats'] ?? [];
-              final List<dynamic> held = data['heldSeats'] ?? [];
-              
-              if (mounted) {
-                setState(() {
-                  _bookedSeats = booked.map((e) => e.toString()).toList();
-                  _heldSeats = held.map((e) => e.toString()).toList();
-                  
-                  // Deselect any seats that are now booked by other users
-                  _selectedSeats.removeWhere((seat) => _bookedSeats.contains(seat));
-                });
-              }
-            } catch (e) {
-              debugPrint('Error decoding SSE data: $e');
+    _socket?.connect();
+
+    _socket?.onConnect((_) {
+      debugPrint('[Socket.io] Connected to socket server');
+      _socket?.emit('join_event', _event.id);
+    });
+
+    _socket?.on('seat_locked', (data) {
+      if (mounted) {
+        final List<dynamic> seats = data['seatIds'] ?? [];
+        setState(() {
+          for (var s in seats) {
+            if (!_heldSeats.contains(s.toString())) {
+              _heldSeats.add(s.toString());
             }
           }
-        }, onError: (err) {
-          debugPrint('SSE stream error: $err');
-          _reconnectSse();
-        }, onDone: () {
-          debugPrint('SSE stream closed by server');
-          _reconnectSse();
         });
-      } else {
-        debugPrint('SSE stream failed with status: ${response.statusCode}');
-        _reconnectSse();
-      }
-    } catch (e) {
-      debugPrint('Failed to connect to SSE: $e');
-      _reconnectSse();
-    }
-  }
-
-  void _reconnectSse() {
-    Future.delayed(const Duration(seconds: 5), () {
-      if (mounted) {
-        _subscribeToRealTimeUpdates();
       }
     });
+
+    _socket?.on('seat_released', (data) {
+      if (mounted) {
+        final List<dynamic> seats = data['seatIds'] ?? [];
+        setState(() {
+          _heldSeats.removeWhere((s) => seats.contains(s));
+        });
+      }
+    });
+
+    _socket?.on('seat_booked', (data) {
+      if (mounted) {
+        final List<dynamic> seats = data['seatIds'] ?? [];
+        setState(() {
+          _bookedSeats.addAll(seats.map((e) => e.toString()));
+          _heldSeats.removeWhere((s) => seats.contains(s));
+          _selectedSeats.removeWhere((s) => seats.contains(s));
+        });
+      }
+    });
+
+    _socket?.onDisconnect((_) => debugPrint('[Socket.io] Disconnected'));
   }
 
   void _startTimer() {
@@ -304,8 +301,9 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    _sseSubscription?.cancel();
-    _sseClient?.close();
+    _socket?.emit('leave_event', _event.id);
+    _socket?.disconnect();
+    _socket?.destroy();
     if (_selectedSeats.isNotEmpty) {
       ApiService.releaseSeats(_event.id).catchError((err) {
         debugPrint('Failed to release seats on exit: $err');

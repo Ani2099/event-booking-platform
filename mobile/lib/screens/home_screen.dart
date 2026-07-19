@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../constants/theme.dart';
 import '../models/event.model.dart';
+import '../models/movie.model.dart';
 import '../services/api_service.dart';
 import '../services/auth_provider.dart';
+import '../services/movie_provider.dart';
 import '../widgets/glass_container.dart';
 import 'auth_screen.dart';
 import 'event_details.dart';
+import 'movie_details.dart';
 import 'bookings_screen.dart';
 import 'dashboard_screen.dart';
 
@@ -136,11 +139,16 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildHomeContent(dynamic user) {
     final featuredEvent = _events.isNotEmpty ? _events.first : null;
     final otherEvents = _events.isNotEmpty ? _events.skip(1).toList() : <EventModel>[];
+    final movieProvider = Provider.of<MovieProvider>(context);
+    final isMovieSelected = _categories.any((c) => c.id == _selectedCategory && c.name.toLowerCase() == 'movies');
 
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
-        onRefresh: _loadData,
+        onRefresh: () async {
+          await _loadData();
+          await movieProvider.refresh();
+        },
         color: AppTheme.accentPurple,
         backgroundColor: AppTheme.bgDark,
         child: SingleChildScrollView(
@@ -254,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     valueColor: AlwaysStoppedAnimation<Color>(AppTheme.accentPurple),
                   ),
                 ),
-              ] else if (_events.isEmpty) ...[
+              ] else if (_events.isEmpty && !isMovieSelected) ...[
                 const SizedBox(height: 64),
                 Center(
                   child: Column(
@@ -277,8 +285,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ] else ...[
-                // 3. FEATURED EVENT SHOWCASE
-                if (featuredEvent != null && _searchQuery.isEmpty && !_hasActiveFilters()) ...[
+                // 3. FEATURED EVENT SHOWCASE (Only if movies NOT selected)
+                if (!isMovieSelected && featuredEvent != null && _searchQuery.isEmpty && !_hasActiveFilters()) ...[
                   const Padding(
                     padding: EdgeInsets.fromLTRB(24.0, 24.0, 24.0, 12.0),
                     child: Row(
@@ -316,29 +324,108 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 _buildCategoriesRow(),
 
-                // 5. TRENDING EVENTS
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(24.0, 24.0, 24.0, 12.0),
-                  child: Text(
-                    'Trending Events Nearby',
-                    style: TextStyle(
-                      fontFamily: 'Outfit',
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                      color: AppTheme.textPrimary,
+                // 5. TRENDING EVENTS OR MOVIES LISTS
+                if (isMovieSelected) ...[
+                  if (movieProvider.isOffline)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+                      padding: const EdgeInsets.all(8.0),
+                      decoration: BoxDecoration(
+                        color: AppTheme.warning.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(8.0),
+                        border: Border.all(color: AppTheme.warning.withOpacity(0.3)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.wifi_off, color: AppTheme.warning, size: 16),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Offline. Showing cached TMDB movies.',
+                              style: TextStyle(color: AppTheme.warning, fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (movieProvider.isLoading) ...[
+                    const SizedBox(height: 64),
+                    const Center(
+                      child: CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation<Color>(AppTheme.accentPurple),
+                      ),
+                    ),
+                  ] else if (movieProvider.error != null && movieProvider.nowPlayingMovies.isEmpty) ...[
+                    const SizedBox(height: 64),
+                    Center(
+                      child: Column(
+                        children: [
+                          const Icon(Icons.error_outline, size: 48, color: AppTheme.danger),
+                          const SizedBox(height: 12),
+                          Text('TMDB Load Failed: ${movieProvider.error}', style: const TextStyle(color: AppTheme.textPrimary)),
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: () => movieProvider.refresh(),
+                            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentPurple),
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else ...[
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(24.0, 24.0, 24.0, 12.0),
+                      child: Text(
+                        'Now Playing in Theaters',
+                        style: TextStyle(
+                          fontFamily: 'Outfit',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                    ),
+                    _buildMoviesHorizontalList(movieProvider.nowPlayingMovies),
+
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(24.0, 24.0, 24.0, 12.0),
+                      child: Text(
+                        'Upcoming Blockbusters',
+                        style: TextStyle(
+                          fontFamily: 'Outfit',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                    ),
+                    _buildMoviesHorizontalList(movieProvider.upcomingMovies),
+                  ],
+                ] else ...[
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(24.0, 24.0, 24.0, 12.0),
+                    child: Text(
+                      'Trending Events Nearby',
+                      style: TextStyle(
+                        fontFamily: 'Outfit',
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                        color: AppTheme.textPrimary,
+                      ),
                     ),
                   ),
-                ),
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                  itemCount: otherEvents.isNotEmpty ? otherEvents.length : _events.length,
-                  itemBuilder: (context, index) {
-                    final item = otherEvents.isNotEmpty ? otherEvents[index] : _events[index];
-                    return _buildEventCard(item);
-                  },
-                ),
+                  ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                    itemCount: otherEvents.isNotEmpty ? otherEvents.length : _events.length,
+                    itemBuilder: (context, index) {
+                      final item = otherEvents.isNotEmpty ? otherEvents[index] : _events[index];
+                      return _buildEventCard(item);
+                    },
+                  ),
+                ],
               ],
             ],
           ),
@@ -759,6 +846,90 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         );
       },
+    );
+  }
+
+  Widget _buildMoviesHorizontalList(List<MovieModel> movies) {
+    if (movies.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+        child: Text('No movies available.', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+      );
+    }
+    return SizedBox(
+      height: 230,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 24.0),
+        itemCount: movies.length,
+        itemBuilder: (context, index) {
+          final movie = movies[index];
+          return Container(
+            width: 130,
+            margin: const EdgeInsets.only(right: 16.0),
+            child: GestureDetector(
+              onTap: () => _showMovieDetails(movie),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: GlassContainer(
+                      padding: EdgeInsets.zero,
+                      borderRadius: 12.0,
+                      color: AppTheme.bgCard,
+                      borderOpacity: 0.1,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.network(
+                          movie.posterUrl,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          height: double.infinity,
+                          errorBuilder: (_, __, ___) => const Center(
+                            child: Icon(Icons.movie_creation_outlined, color: AppTheme.textMuted, size: 32),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    movie.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Outfit',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.star, color: AppTheme.warning, size: 12),
+                      const SizedBox(width: 4),
+                      Text(
+                        movie.rating.toStringAsFixed(1),
+                        style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showMovieDetails(MovieModel movie) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MovieDetailsScreen(movie: movie),
+      ),
     );
   }
 }

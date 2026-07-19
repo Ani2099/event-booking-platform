@@ -67,3 +67,29 @@ export const dashboardAPI = {
   scanTicket: (bookingId: string) =>
     apiRequest('/dashboard/organizer/scan', { method: 'POST', body: JSON.stringify({ bookingId }) }),
 };
+
+export const adminAPI = {
+  login: (credentials: any) => apiRequest('/admin/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  getEvents: (params: { page?: number; limit?: number; sortBy?: string; sortOrder?: string; search?: string } = {}) => {
+    const searchParams = new URLSearchParams();
+    if (params.page) searchParams.append('page', String(params.page));
+    if (params.limit) searchParams.append('limit', String(params.limit));
+    if (params.sortBy) searchParams.append('sortBy', params.sortBy);
+    if (params.sortOrder) searchParams.append('sortOrder', params.sortOrder);
+    if (params.search) searchParams.append('search', params.search);
+    return apiRequest(`/admin/events?${searchParams.toString()}`);
+  },
+  createEvent: (eventData: any) => apiRequest('/admin/events', { method: 'POST', body: JSON.stringify(eventData) }),
+  updateEvent: (id: string, eventData: any) => apiRequest(`/admin/events/${id}`, { method: 'PUT', body: JSON.stringify(eventData) }),
+  deleteEvent: (id: string) => apiRequest(`/admin/events/${id}`, { method: 'DELETE' }),
+  uploadImage: (formData: FormData) => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    return fetch(`${API_BASE_URL.replace('/api', '')}/upload`, {
+      method: 'POST',
+      headers: {
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+      },
+      body: formData,
+    }).then(res => res.json());
+  },
+};

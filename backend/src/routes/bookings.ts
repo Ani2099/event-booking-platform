@@ -1,14 +1,13 @@
 import { Router, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middlewares/authMiddleware';
 import { cacheService } from '../services/cacheService';
 import { paymentService } from '../services/paymentService';
 import { aiService } from '../services/aiService';
 import { notificationService } from '../services/notificationService';
 import { realTimeBus } from '../services/eventBus';
+import { prisma } from '../services/db';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Helper to generate a premium SVG matrix representing a Ticket QR/Barcode
 function generateMockQR(bookingId: string, eventTitle: string, seats: string): string {

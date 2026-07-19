@@ -13,10 +13,10 @@ class AppTheme {
   static const Color textSecondary = Color(0xFF94A3B8);
   static const Color textMuted = Color(0xFF64748B);
 
-  // Accent Colors
-  static const Color accentPurple = Color(0xFFA855F7);
-  static const Color accentBlue = Color(0xFF06B6D4);
-  static const Color accentPink = Color(0xFFEC4899);
+  // Accent Colors (Vibrant Pulse Color Palette)
+  static const Color accentPurple = Color(0xFF24389C); // Deep Indigo
+  static const Color accentBlue = Color(0xFF006875); // Electric Teal
+  static const Color accentPink = Color(0xFF00E3FD); // Electric Cyan
 
   // Status Colors
   static const Color success = Color(0xFF10B981);
@@ -28,20 +28,20 @@ class AppTheme {
   static const Color seatAvailable = Color(0xFF475569);
   static const Color seatBooked = Color(0xFF1E293B);
   static const Color seatSelected = Color(0xFF10B981);
-  static const Color seatVip = Color(0xFFA855F7);
-  static const Color seatPremium = Color(0xFFE11D48);
+  static const Color seatVip = Color(0xFF24389C); // Indigo
+  static const Color seatPremium = Color(0xFFBA1A1A); // Deep Red
   static const Color seatGold = Color(0xFFF59E0B);
-  static const Color seatSilver = Color(0xFF06B6D4);
+  static const Color seatSilver = Color(0xFF00E3FD); // Electric Cyan
 
   // Premium Gradients
   static const LinearGradient gradPrimary = LinearGradient(
-    colors: [accentPurple, accentBlue],
+    colors: [accentPurple, accentPink], // Deep Indigo to Electric Cyan
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient gradSecondary = LinearGradient(
-    colors: [accentPink, accentPurple],
+    colors: [accentBlue, accentPurple],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -74,15 +74,15 @@ class AppTheme {
       primaryColor: accentPurple,
       hintColor: accentBlue,
       textTheme: TextTheme(
-        displayLarge: GoogleFonts.outfit(fontSize: 32, fontWeight: FontWeight.bold, color: textPrimary),
-        displayMedium: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.bold, color: textPrimary),
-        displaySmall: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold, color: textPrimary),
-        headlineMedium: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: textPrimary),
-        titleLarge: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w600, color: textPrimary),
-        titleMedium: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w500, color: textPrimary),
-        bodyLarge: GoogleFonts.plusJakartaSans(fontSize: 14, color: textPrimary),
-        bodyMedium: GoogleFonts.plusJakartaSans(fontSize: 13, color: textSecondary),
-        bodySmall: GoogleFonts.plusJakartaSans(fontSize: 11, color: textMuted),
+        displayLarge: GoogleFonts.inter(fontSize: 32, fontWeight: FontWeight.w800, color: textPrimary, letterSpacing: -0.02),
+        displayMedium: GoogleFonts.inter(fontSize: 28, fontWeight: FontWeight.w800, color: textPrimary, letterSpacing: -0.02),
+        displaySmall: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w700, color: textPrimary, letterSpacing: -0.01),
+        headlineMedium: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: textPrimary, letterSpacing: -0.01),
+        titleLarge: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600, color: textPrimary),
+        titleMedium: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w500, color: textPrimary),
+        bodyLarge: GoogleFonts.inter(fontSize: 14, color: textPrimary),
+        bodyMedium: GoogleFonts.inter(fontSize: 13, color: textSecondary),
+        bodySmall: GoogleFonts.inter(fontSize: 11, color: textMuted),
       ),
       colorScheme: const ColorScheme.dark(
         primary: accentPurple,

@@ -56,12 +56,16 @@ class CacheService {
   }
 
   // Release held seats manually
-  releaseHold(eventId: string, userId: string): void {
+  releaseHold(eventId: string, userId: string): string[] {
     const holdId = `${eventId}:${userId}`;
-    if (this.seatHolds.has(holdId)) {
+    const hold = this.seatHolds.get(holdId);
+    if (hold) {
+      const seats = hold.seatIds;
       this.seatHolds.delete(holdId);
       realTimeBus.emit(`update:${eventId}`);
+      return seats;
     }
+    return [];
   }
 
   // Check rate limit (simulating rate limiter)

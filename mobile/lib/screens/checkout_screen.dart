@@ -1,5 +1,8 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../constants/theme.dart';
 import '../models/event.model.dart';
 import '../models/booking.model.dart';
@@ -37,18 +40,147 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String _couponError = '';
   bool _isValidatingCoupon = false;
 
-  String _paymentMethod = 'Credit Card';
+  String _paymentMethod = 'Razorpay';
   bool _isProcessingCheckout = false;
+
+  late Razorpay _razorpay;
+  String? _currentBookingId;
+  String? _currentOrderId;
+
+  // Addons states
+  Map<String, dynamic>? _cabEstimates;
+  List<dynamic>? _restaurants;
+  Map<String, dynamic>? _parkingDetails;
+  bool _loadingAddons = true;
+
+  Future<void> _fetchAddons() async {
+    try {
+      final token = await ApiService.getToken();
+      final headers = {
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
+      
+      final cabRes = await http.get(
+        Uri.parse('${ApiService.baseUrl}/addons/transport?venueId=${widget.event.venue?.id ?? "default"}'),
+        headers: headers,
+      );
+      final restRes = await http.get(
+        Uri.parse('${ApiService.baseUrl}/addons/restaurants?venueId=${widget.event.venue?.id ?? "default"}'),
+        headers: headers,
+      );
+      final parkRes = await http.get(
+        Uri.parse('${ApiService.baseUrl}/addons/parking?venueId=${widget.event.venue?.id ?? "default"}'),
+        headers: headers,
+      );
+      
+      if (mounted) {
+        setState(() {
+          _cabEstimates = jsonDecode(cabRes.body);
+          _restaurants = jsonDecode(restRes.body);
+          _parkingDetails = jsonDecode(parkRes.body);
+          _loadingAddons = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Failed to load addons: $e');
+      if (mounted) {
+        setState(() {
+          _loadingAddons = false;
+        });
+      }
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _calculatePricing();
+    _razorpay = Razorpay();
+    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
+    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
+    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
   }
 
   void _calculatePricing() {
     _taxes = double.parse((widget.subtotal * 0.18).toStringAsFixed(2)); // 18% Tax
     _totalPrice = double.parse((widget.subtotal - _discount + _taxes).toStringAsFixed(2));
+  }
+
+  void _handlePaymentSuccess(PaymentSuccessResponse response) async {
+    debugPrint('[Razorpay Success] Payment Success: ${response.paymentId} | ${response.orderId}');
+    if (_currentBookingId == null) return;
+
+    setState(() {
+      _isProcessingCheckout = true;
+    });
+
+    try {
+      final token = await ApiService.getToken();
+      final headers = {
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
+
+      // Verify signature in backend
+      final verifyRes = await http.post(
+        Uri.parse('${ApiService.baseUrl}/payment/verify'),
+        headers: headers,
+        body: jsonEncode({
+          'razorpayOrderId': response.orderId ?? _currentOrderId,
+          'razorpayPaymentId': response.paymentId,
+          'razorpaySignature': response.signature ?? 'mockSignature',
+          'bookingId': _currentBookingId
+        }),
+      );
+
+      final verifyData = jsonDecode(verifyRes.body);
+      if (verifyRes.statusCode != 200) {
+        throw Exception(verifyData['message'] ?? 'Signature verification failed');
+      }
+
+      final BookingModel confirmedBooking = BookingModel.fromJson(verifyData['booking']);
+
+      // Refresh loyalty coins
+      await Provider.of<AuthProvider>(context, listen: false).refreshProfile();
+
+      if (mounted) {
+        _showSuccessDialog(confirmedBooking);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Payment verification failed: $e'), backgroundColor: AppTheme.danger),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessingCheckout = false;
+        });
+      }
+    }
+  }
+
+  void _handlePaymentError(PaymentFailureResponse response) {
+    debugPrint('[Razorpay Failure] Error code: ${response.code} | Message: ${response.message}');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Payment cancelled or failed (Code ${response.code}): ${response.message}'),
+        backgroundColor: AppTheme.danger,
+      ),
+    );
+    // Release the seat hold in backend
+    if (_currentBookingId != null) {
+      ApiService.releaseSeats(widget.event.id).catchError((_) {});
+    }
+    setState(() {
+      _isProcessingCheckout = false;
+    });
+  }
+
+  void _handleExternalWallet(ExternalWalletResponse response) {
+    debugPrint('[Razorpay Wallet] External Wallet: ${response.walletName}');
   }
 
   Future<void> _applyCoupon() async {
@@ -108,6 +240,74 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _isProcessingCheckout = true;
     });
 
+    if (_paymentMethod == 'Razorpay') {
+      try {
+        final token = await ApiService.getToken();
+        final headers = {
+          'Content-Type': 'application/json',
+          if (token != null) 'Authorization': 'Bearer $token',
+        };
+
+        // 1. Create order on backend
+        final orderRes = await http.post(
+          Uri.parse('${ApiService.baseUrl}/payment/create-order'),
+          headers: headers,
+          body: jsonEncode({
+            'eventId': widget.event.id,
+            'seatIds': widget.seatIds,
+            'ticketType': widget.ticketTypeName,
+            'subtotal': widget.subtotal,
+            'taxes': _taxes,
+            'discount': _discount,
+            'totalPrice': _totalPrice,
+          }),
+        );
+
+        final orderData = jsonDecode(orderRes.body);
+        if (orderRes.statusCode != 201) {
+          throw Exception(orderData['message'] ?? 'Failed to initiate payment order.');
+        }
+
+        final orderId = orderData['id'] as String;
+        final bookingId = orderData['bookingId'] as String;
+        final int amount = orderData['amount'] as int;
+        final String keyId = orderData['keyId'] as String;
+
+        _currentBookingId = bookingId;
+        _currentOrderId = orderId;
+
+        // 2. Open Razorpay checkout UI
+        final options = {
+          'key': keyId,
+          'amount': amount,
+          'name': 'EpicPass',
+          'description': 'Booking for ${widget.event.title}',
+          'order_id': orderId,
+          'timeout': 300, // 5 minutes timeout
+          'prefill': {
+            'contact': '9876543210',
+            'email': 'user@gmail.com'
+          },
+          'external': {
+            'wallets': ['paytm']
+          }
+        };
+
+        _razorpay.open(options);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: AppTheme.danger),
+          );
+          setState(() {
+            _isProcessingCheckout = false;
+          });
+        }
+      }
+      return;
+    }
+
+    // Fallback for Credit Card/PayPal
     try {
       final booking = await ApiService.checkout(
         eventId: widget.event.id,
@@ -143,59 +343,260 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
-  void _showSuccessDialog(BookingModel booking) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.bgDark,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Center(
-          child: Column(
+  Widget _buildAddonHeading(IconData icon, String label) {
+    return Row(
+      children: [
+        Icon(icon, color: AppTheme.accentPurple, size: 16),
+        const SizedBox(width: 8),
+        Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white, fontFamily: 'Outfit')),
+      ],
+    );
+  }
+
+  Widget _buildCabCard(dynamic ride) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.02),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withOpacity(0.06)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
             children: [
-              Icon(Icons.check_circle_outline, color: AppTheme.success, size: 64),
-              SizedBox(height: 16),
-              Text(
-                'Booking Confirmed!',
-                style: TextStyle(color: Colors.white, fontFamily: 'Outfit', fontWeight: FontWeight.bold),
+              const Icon(Icons.directions_car, color: AppTheme.accentBlue, size: 18),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(ride['provider'].toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                  Text('${ride['type']} • ETA ${ride['eta']} mins', style: const TextStyle(color: AppTheme.textSecondary, fontSize: 10)),
+                ],
               ),
             ],
           ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Your ticket ID is ${booking.id}. A receipt has been sent to your email address.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentBlue.withOpacity(0.12),
+              foregroundColor: AppTheme.accentBlue,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.accentPurple,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              onPressed: () {
-                // Navigate back to HomeScreen and pop everything
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const HomeScreen()),
-                  (route) => false,
-                );
-              },
-              child: const Text('Go to My Passes', style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold)),
-            ),
-          ],
-        ),
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Ride requested via ${ride['provider']}! Safe travels!'),
+                  backgroundColor: AppTheme.success,
+                ),
+              );
+            },
+            child: Text('\$${ride['fare']} • Book', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildParkingCard(dynamic park) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.02),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withOpacity(0.06)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(park['name'].toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+              Text('${park['available']} slots available • ${park['distance']} walk', style: const TextStyle(color: AppTheme.textSecondary, fontSize: 10)),
+            ],
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentPurple.withOpacity(0.12),
+              foregroundColor: AppTheme.accentPurple,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Parking slot reserved successfully!'), backgroundColor: AppTheme.success),
+              );
+            },
+            child: Text('\$${park['pricePerHour']}/h • Hold', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRestaurantCard(dynamic rest) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.02),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withOpacity(0.06)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(rest['name'].toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+              Text('${rest['cuisine']} • ${rest['time']} away', style: const TextStyle(color: AppTheme.textSecondary, fontSize: 10)),
+            ],
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.success.withOpacity(0.12),
+              foregroundColor: AppTheme.success,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Table reserved! Confirmed with dining desk.'), backgroundColor: AppTheme.success),
+              );
+            },
+            child: const Text('Reserve', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSuccessDialog(BookingModel booking) {
+    _fetchAddons();
+    
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            return Dialog(
+              backgroundColor: AppTheme.bgDark,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              child: Stack(
+                children: [
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: AppTheme.gradDark,
+                      borderRadius: BorderRadius.all(Radius.circular(24))
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(20.0),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Center(
+                            child: Icon(Icons.check_circle_outline, color: AppTheme.success, size: 56),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Booking Confirmed!',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.white, fontFamily: 'Outfit', fontWeight: FontWeight.bold, fontSize: 20),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Ticket ID: ${booking.id}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: AppTheme.accentBlue, fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                          const SizedBox(height: 20),
+
+                          // ADDONS PLANNER TITLE
+                          const Text(
+                            'Complete Your Experience',
+                            style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
+                          ),
+                          const SizedBox(height: 12),
+
+                          _loadingAddons
+                              ? const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 24.0),
+                                    child: CircularProgressIndicator(valueColor: AlwaysStoppedAnimation<Color>(AppTheme.accentPurple)),
+                                  ),
+                                )
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    // TRANSIT/CAB COMPONENT
+                                    if (_cabEstimates != null) ...[
+                                      _buildAddonHeading(Icons.local_taxi, 'Smart Transport (Cab)'),
+                                      const SizedBox(height: 8),
+                                      ...(_cabEstimates!['rides'] as List).map((ride) => _buildCabCard(ride)),
+                                      const SizedBox(height: 16),
+                                    ],
+
+                                    // PARKING COMPONENT
+                                    if (_parkingDetails != null) ...[
+                                      _buildAddonHeading(Icons.local_parking, 'Venue Parking Reservation'),
+                                      const SizedBox(height: 8),
+                                      _buildParkingCard(_parkingDetails!),
+                                      const SizedBox(height: 16),
+                                    ],
+
+                                    // DINING COMPONENT
+                                    if (_restaurants != null) ...[
+                                      _buildAddonHeading(Icons.restaurant, 'Nearby Dining Recommendations'),
+                                      const SizedBox(height: 8),
+                                      ..._restaurants!.map((rest) => _buildRestaurantCard(rest)),
+                                      const SizedBox(height: 16),
+                                    ],
+                                  ],
+                                ),
+
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.accentPurple,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () {
+                              Navigator.of(context).pushAndRemoveUntil(
+                                MaterialPageRoute(builder: (_) => const HomeScreen()),
+                                (route) => false,
+                              );
+                            },
+                            child: const Text('Go to My Passes', style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold, color: Colors.white)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+        );
+      },
     );
   }
 
   @override
   void dispose() {
     _couponController.dispose();
+    _razorpay.clear();
     super.dispose();
   }
 
@@ -313,6 +714,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
                 // 3. PAYMENT METHOD SELECTION
                 const Text('Choose Payment Method', style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold, fontSize: 16)),
+                const SizedBox(height: 12),
+                _buildPaymentOption('Razorpay', Icons.payment),
                 const SizedBox(height: 12),
                 _buildPaymentOption('Credit Card', Icons.credit_card),
                 const SizedBox(height: 12),

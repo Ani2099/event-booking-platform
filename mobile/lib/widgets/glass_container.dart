@@ -37,7 +37,9 @@ class GlassContainer extends StatelessWidget {
             color: color ?? AppTheme.bgCard,
             borderRadius: BorderRadius.circular(borderRadius),
             border: Border.all(
-              color: Colors.white.withOpacity(borderOpacity),
+              color: (color ?? AppTheme.bgCard).computeLuminance() > 0.5
+                  ? Colors.black.withOpacity(0.08)
+                  : Colors.white.withOpacity(borderOpacity),
               width: 1.0,
             ),
           ),

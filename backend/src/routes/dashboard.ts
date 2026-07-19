@@ -1,9 +1,8 @@
 import { Router, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { authMiddleware, requireRole, AuthenticatedRequest } from '../middlewares/authMiddleware';
+import { prisma } from '../services/db';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Organizer metrics
 router.get('/organizer', authMiddleware, requireRole(['ORGANIZER', 'ADMIN']), async (req: AuthenticatedRequest, res: Response, next) => {
