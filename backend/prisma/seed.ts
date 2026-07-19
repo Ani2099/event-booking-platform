@@ -4,6 +4,17 @@ import * as bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
+  console.log('Cleaning database...');
+  await prisma.booking.deleteMany();
+  await prisma.review.deleteMany();
+  await prisma.hold.deleteMany();
+  await prisma.seatLayout.deleteMany();
+  await prisma.event.deleteMany();
+  await prisma.venue.deleteMany();
+  await prisma.category.deleteMany();
+  await prisma.coupon.deleteMany();
+  await prisma.user.deleteMany();
+
   console.log('Seeding database...');
 
   // 1. Create Users
