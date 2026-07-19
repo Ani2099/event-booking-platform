@@ -142,7 +142,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Expanded(
               child: _buildStatCard(
                 'Total Revenue',
-                '\$${revenue.toStringAsFixed(2)}',
+                '₹${revenue.toStringAsFixed(2)}',
                 Icons.monetization_on_outlined,
                 AppTheme.accentBlue,
               ),
@@ -466,9 +466,9 @@ class _CreateEventPageState extends State<CreateEventPage> {
                         children: [
                           Expanded(
                             child: CustomTextField(
-                              labelText: 'Price (\$)',
-                              hintText: '49.99',
-                              prefixIcon: Icons.attach_money,
+                              labelText: 'Price (₹)',
+                              hintText: '499.00',
+                              prefixIcon: Icons.currency_rupee,
                               controller: _priceController,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
                               validator: (val) => val == null || double.tryParse(val) == null ? 'Invalid price' : null,

@@ -376,7 +376,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> with SingleTick
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(show['cinema'].toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
-                                        Text('From \$${show['price']}', style: const TextStyle(color: AppTheme.accentBlue, fontWeight: FontWeight.bold, fontSize: 12)),
+                                        Text('From ₹${show['price']}', style: const TextStyle(color: AppTheme.accentBlue, fontWeight: FontWeight.bold, fontSize: 12)),
                                       ],
                                     ),
                                     const SizedBox(height: 10),
@@ -448,7 +448,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> with SingleTick
                           const Text('Total Cost', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11)),
                           const SizedBox(height: 4),
                           Text(
-                            '\$${_extraData!['shows'][_selectedCinemaIndex]['price']}',
+                            '₹${_extraData!['shows'][_selectedCinemaIndex]['price']}',
                             style: const TextStyle(color: AppTheme.accentBlue, fontWeight: FontWeight.bold, fontSize: 20, fontFamily: 'Outfit'),
                           ),
                         ],

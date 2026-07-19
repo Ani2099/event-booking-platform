@@ -78,11 +78,11 @@ class MovieService {
       }
     } catch (e) {
       // Fallback to cache if offline or error occurs
+      debugPrint('Failed to load live TMDB movies: $e');
       if (cachedData != null) {
-        debugPrint('Failed to load live TMDB movies, falling back to cache: $e');
         return _parseMoviesJson(cachedData);
       }
-      rethrow;
+      return _getMockMovies(endpoint);
     }
   }
 
@@ -199,6 +199,63 @@ class MovieService {
         'times': ['1:00 PM', '4:30 PM', '8:00 PM', '11:15 PM'],
         'price': 420.0
       }
+    ];
+  }
+
+  static List<MovieModel> _getMockMovies(String endpoint) {
+    return [
+      MovieModel(
+        id: 101,
+        title: 'Deadpool & Wolverine',
+        overview: 'A weary Wolverine finds himself recovering from his injuries when he crosses paths with a loudmouth Deadpool.',
+        posterUrl: 'https://image.tmdb.org/t/p/w500/8cdWv56xpEAjjaF82RjxnR3n6hO.jpg',
+        backdropUrl: 'https://image.tmdb.org/t/p/w780/y5Z0j9BG17H2h5HjG0r8p1mO1dO.jpg',
+        releaseDate: '2024-07-26',
+        rating: 8.2,
+        genres: const ['Action', 'Comedy', 'Sci-Fi'],
+        language: 'en',
+        runtime: 127,
+        popularity: 120.0,
+      ),
+      MovieModel(
+        id: 102,
+        title: 'Dune: Part Two',
+        overview: 'Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators who destroyed his family.',
+        posterUrl: 'https://image.tmdb.org/t/p/w500/czembWBv008cqiVYZuV0tV51IuT.jpg',
+        backdropUrl: 'https://image.tmdb.org/t/p/w780/xOMo8BRK7PzsJ24OcJrbIyCJ79m.jpg',
+        releaseDate: '2024-03-01',
+        rating: 8.4,
+        genres: const ['Sci-Fi', 'Adventure', 'Drama'],
+        language: 'en',
+        runtime: 166,
+        popularity: 98.0,
+      ),
+      MovieModel(
+        id: 103,
+        title: 'Oppenheimer',
+        overview: 'The story of J. Robert Oppenheimer\'s role in the development of the atomic bomb during World War II.',
+        posterUrl: 'https://image.tmdb.org/t/p/w500/8Gxv2wY4mH6W5a3KG8Es2Lgya2b.jpg',
+        backdropUrl: 'https://image.tmdb.org/t/p/w780/fm6q0o4cr8uJEqxJZNSCOEtFO75.jpg',
+        releaseDate: '2023-07-21',
+        rating: 8.9,
+        genres: const ['Biography', 'Drama', 'History'],
+        language: 'en',
+        runtime: 180,
+        popularity: 85.0,
+      ),
+      MovieModel(
+        id: 104,
+        title: 'Interstellar',
+        overview: 'The adventures of a group of explorers who make use of a newly discovered wormhole to surpass the limitations on human space travel.',
+        posterUrl: 'https://image.tmdb.org/t/p/w500/gEU2QvIPtHG3RKQbbte6zIFvi2t.jpg',
+        backdropUrl: 'https://image.tmdb.org/t/p/w780/xJHoknOdg5HG6qZ4OIc1wz1vjjs.jpg',
+        releaseDate: '2014-11-07',
+        rating: 8.6,
+        genres: const ['Sci-Fi', 'Drama', 'Adventure'],
+        language: 'en',
+        runtime: 169,
+        popularity: 75.0,
+      ),
     ];
   }
 }

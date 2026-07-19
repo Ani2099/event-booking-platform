@@ -25,6 +25,22 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isLogin = true;
   String _selectedRole = 'USER';
 
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedCredentials();
+  }
+
+  Future<void> _loadSavedCredentials() async {
+    final creds = await ApiService.getCredentials();
+    if (creds['email'] != null && creds['password'] != null) {
+      setState(() {
+        _emailController.text = creds['email']!;
+        _passwordController.text = creds['password']!;
+      });
+    }
+  }
+
   void _forgotPassword() {
     final email = _emailController.text.trim();
     if (email.isEmpty) {

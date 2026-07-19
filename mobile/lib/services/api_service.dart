@@ -339,4 +339,21 @@ class ApiService {
     }
     return data;
   }
+
+  // --- Credentials caching for Remember Me ---
+  static Future<void> saveCredentials(String email, String password) async {
+    await _storage.write(key: 'saved_email', value: email);
+    await _storage.write(key: 'saved_password', value: password);
+  }
+
+  static Future<Map<String, String?>> getCredentials() async {
+    final email = await _storage.read(key: 'saved_email');
+    final password = await _storage.read(key: 'saved_password');
+    return {'email': email, 'password': password};
+  }
+
+  static Future<void> clearCredentials() async {
+    await _storage.delete(key: 'saved_email');
+    await _storage.delete(key: 'saved_password');
+  }
 }

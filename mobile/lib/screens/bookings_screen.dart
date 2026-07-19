@@ -231,7 +231,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     const Text('Total Paid', style: TextStyle(color: AppTheme.textMuted, fontSize: 10)),
                     const SizedBox(height: 2),
                     Text(
-                      '\$${b.totalPrice.toStringAsFixed(2)}',
+                      '₹${b.totalPrice.toStringAsFixed(2)}',
                       style: const TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
                     ),
                   ],

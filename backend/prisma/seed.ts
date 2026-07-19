@@ -83,11 +83,11 @@ async function main() {
 
   // 3. Create Venues
   const venuesData = [
-    { name: 'Madison Square Arena', address: '4 Penn Plaza, New York, NY 10001', latitude: 40.7505, longitude: -73.9934, capacity: 20000 },
-    { name: 'Grand Royal Opera House', address: 'Covent Garden, London WC2E 9DD', latitude: 51.5129, longitude: -0.1223, capacity: 2200 },
-    { name: 'Cineplex Screen 1 IMAX', address: 'Yonge-Dundas Square, Toronto, ON M5B 2R8', latitude: 43.6561, longitude: -79.3802, capacity: 450 },
-    { name: 'The Comedy Cellar', address: '117 MacDougal St, New York, NY 10012', latitude: 40.7302, longitude: -74.0007, capacity: 300 },
-    { name: 'TechHub Innovation Center', address: '100 Pinewood Ave, San Francisco, CA 94103', latitude: 37.7749, longitude: -122.4194, capacity: 1200 }
+    { name: 'Chinnaswamy Cricket Stadium', address: 'Mahatma Gandhi Rd, Bangalore, KA 560001', latitude: 12.9784, longitude: 77.5994, capacity: 40000 },
+    { name: 'Nesco Exhibition Center', address: 'Western Express Hwy, Goregaon, Mumbai, MH 400063', latitude: 19.1518, longitude: 72.8569, capacity: 15000 },
+    { name: 'PVR IMAX Koramangala', address: 'Forum Mall, Hosur Rd, Bangalore, KA 560095', latitude: 12.9347, longitude: 77.6113, capacity: 450 },
+    { name: 'That Comedy Club', address: 'Koramangala 5th Block, Bangalore, KA 560095', latitude: 12.9343, longitude: 77.6180, capacity: 250 },
+    { name: 'Indira Gandhi Arena', address: 'Indraprastha Estate, New Delhi, DL 110002', latitude: 28.6298, longitude: 77.2514, capacity: 14000 }
   ];
 
   const venues: any[] = [];
@@ -101,64 +101,64 @@ async function main() {
 
   // 4. Create Events
   const ticketTypesMock = JSON.stringify([
-    { name: 'VIP', priceMultiplier: 2.0, description: 'Front row seats, welcome drink, and artist meet & greet' },
-    { name: 'Premium', priceMultiplier: 1.5, description: 'Elevated view seats, quick entry passes' },
+    { name: 'VIP', priceMultiplier: 2.0, description: 'Premium front row experience, complimentary refreshments, and priority lounge access' },
+    { name: 'Premium', priceMultiplier: 1.5, description: 'Excellent view seats, fast-track entry passes' },
     { name: 'Regular', priceMultiplier: 1.0, description: 'Standard admission seating' },
-    { name: 'Student', priceMultiplier: 0.8, description: 'Requires valid student ID card on entry' }
+    { name: 'Student', priceMultiplier: 0.8, description: 'Requires valid student ID card on entry verification' }
   ]);
 
   const eventsData = [
     {
       title: 'Neon Horizon World Tour: Retro Synthwave Live',
-      description: 'Step into the 80s grid with Neon Horizon! Experience an audio-visual masterpiece featuring state-of-the-art laser shows, classic synthesizers, and massive bass drops. Fully immersive environment, retro snacks available, and cosplay encouraged.',
+      description: 'Step into the 80s grid with Neon Horizon! Experience an audio-visual masterpiece featuring state-of-the-art laser shows, classic synthesizers, and massive bass drops.',
       coverImage: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&q=80&w=1200',
       galleryUrls: JSON.stringify([
         'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&q=80&w=600',
         'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&q=80&w=600'
       ]),
-      price: 80.0,
+      price: 1999.00,
       date: '2026-09-12',
       time: '20:00',
       duration: '3h 00m',
       ageRestriction: '18+',
       languages: 'English',
-      facilities: 'Parking, Alcohol Stall, Food Court, First Aid',
+      facilities: 'Parking, Food Court, First Aid, Beverages',
       categoryId: categoriesMap['Concerts'].id,
-      venueId: venues[0].id,
+      venueId: venues[1].id,
       organizerId: organizer.id,
       ticketTypes: ticketTypesMock
     },
     {
-      title: 'Ultimate Championship Showdown: Global Heavyweights',
-      description: 'Witness history in the making as the top title contenders face off in the ring for the ultimate heavyweight belt. Under-card matches start early, full arena audio-system, VIP suites open.',
-      coverImage: 'https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&q=80&w=1200',
+      title: 'T20 Cricket Bash: Bangalore vs Mumbai',
+      description: 'The ultimate rivalry resumes! Watch the superstars of Indian cricket clash live at the historic Chinnaswamy Stadium under the lights.',
+      coverImage: 'https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&q=80&w=1200',
       galleryUrls: JSON.stringify([
         'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&q=80&w=600'
       ]),
-      price: 120.0,
+      price: 1200.00,
       date: '2026-10-05',
-      time: '18:30',
-      duration: '4h 15m',
-      ageRestriction: '12+',
-      languages: 'English, Spanish',
-      facilities: 'Premium Parking, Food Counters, Wheelchair Ramps',
+      time: '19:30',
+      duration: '4h 00m',
+      ageRestriction: 'All Ages',
+      languages: 'English, Hindi',
+      facilities: 'Premium Parking, Fast Food Counters, Wheelchair Ramps',
       categoryId: categoriesMap['Sports'].id,
       venueId: venues[0].id,
       organizerId: organizer.id,
       ticketTypes: ticketTypesMock
     },
     {
-      title: 'Midnight Whispers: A Stand-up Comedy Special',
-      description: 'Get ready for a night of non-stop laughter. 5 award-winning comics take the stage at the legendary Comedy Cellar to discuss dating, tech, and the absurdities of life in the 21st century.',
+      title: 'Koramangala Stand-up Showcase',
+      description: 'Get ready for a night of non-stop laughter. 5 award-winning comics take the stage at That Comedy Club to discuss dating, tech, and the absurdities of city life.',
       coverImage: 'https://images.unsplash.com/photo-1585699324551-f6c309eed262?auto=format&fit=crop&q=80&w=1200',
       galleryUrls: JSON.stringify([]),
-      price: 35.0,
+      price: 499.00,
       date: '2026-08-20',
       time: '21:00',
       duration: '2h 00m',
       ageRestriction: '18+',
-      languages: 'English',
-      facilities: 'Snacks, Drinks Stall, Wheelchair Accessible',
+      languages: 'English, Hindi',
+      facilities: 'Snacks, Drinks Stall, AC, Lounge',
       categoryId: categoriesMap['Comedy'].id,
       venueId: venues[3].id,
       organizerId: organizer.id,
@@ -166,12 +166,12 @@ async function main() {
     },
     {
       title: 'NextGen AI & Cloud Conference 2026',
-      description: 'Join developers, startup founders, and global tech leaders for the premier developer conference. Keynotes cover Generative AI models, Serverless edge scaling, and next-generation PostgreSQL databases.',
+      description: 'Join developers, startup founders, and global tech leaders for the premier developer conference in Bangalore.',
       coverImage: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200',
       galleryUrls: JSON.stringify([
         'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&q=80&w=600'
       ]),
-      price: 199.0,
+      price: 4999.00,
       date: '2026-11-15',
       time: '09:00',
       duration: '8h 00m',
@@ -179,6 +179,74 @@ async function main() {
       languages: 'English',
       facilities: 'Lunch Buffet, Free Wi-Fi, Charging Booths, Parking',
       categoryId: categoriesMap['Conferences'].id,
+      venueId: venues[4].id,
+      organizerId: organizer.id,
+      ticketTypes: ticketTypesMock
+    },
+    {
+      title: 'A.R. Rahman Live: Sufi & Classical Symphony',
+      description: 'Experience an enchanting musical night with the legend A.R. Rahman performing his greatest Sufi and classical hits live with a 50-piece symphony orchestra.',
+      coverImage: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&q=80&w=1200',
+      galleryUrls: JSON.stringify([]),
+      price: 3499.00,
+      date: '2026-12-18',
+      time: '18:00',
+      duration: '3h 30m',
+      ageRestriction: 'All Ages',
+      languages: 'Hindi, Tamil',
+      facilities: 'VIP Parking, Food stalls, Washrooms, Medical Aid',
+      categoryId: categoriesMap['Concerts'].id,
+      venueId: venues[1].id,
+      organizerId: organizer.id,
+      ticketTypes: ticketTypesMock
+    },
+    {
+      title: 'Pro Kabaddi League Final Match',
+      description: 'Catch the thrilling finale of the Pro Kabaddi League as the top two raiding and defending teams lock horns for the prestigious trophy.',
+      coverImage: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&q=80&w=1200',
+      galleryUrls: JSON.stringify([]),
+      price: 750.00,
+      date: '2026-09-28',
+      time: '19:00',
+      duration: '2h 15m',
+      ageRestriction: 'All Ages',
+      languages: 'Hindi, English',
+      facilities: 'Food Outlets, Locker Room, Parking',
+      categoryId: categoriesMap['Sports'].id,
+      venueId: venues[4].id,
+      organizerId: organizer.id,
+      ticketTypes: ticketTypesMock
+    },
+    {
+      title: 'Indian Food & Craft Beer Festival',
+      description: 'Taste the best cuisines and freshly brewed craft beers from top microbreweries across India. Live DJ and acoustic music throughout the weekend.',
+      coverImage: 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&q=80&w=1200',
+      galleryUrls: JSON.stringify([]),
+      price: 600.00,
+      date: '2026-10-24',
+      time: '12:00',
+      duration: '10h 00m',
+      ageRestriction: '21+',
+      languages: 'English, Hindi',
+      facilities: 'Outdoor Seating, Security, Parking, Restrooms',
+      categoryId: categoriesMap['Festivals'].id,
+      venueId: venues[1].id,
+      organizerId: organizer.id,
+      ticketTypes: ticketTypesMock
+    },
+    {
+      title: 'Photography Masterclass: Capturing Urban Landscapes',
+      description: 'Learn the advanced concepts of manual camera control, composition, and night urban photography from national award-winning visual artists.',
+      coverImage: 'https://images.unsplash.com/photo-1452780212940-6f5c0d14d848?auto=format&fit=crop&q=80&w=1200',
+      galleryUrls: JSON.stringify([]),
+      price: 1500.00,
+      date: '2026-09-05',
+      time: '15:00',
+      duration: '4h 00m',
+      ageRestriction: 'All Ages',
+      languages: 'English',
+      facilities: 'Reference materials, snacks, Wi-Fi',
+      categoryId: categoriesMap['Workshops'].id,
       venueId: venues[4].id,
       organizerId: organizer.id,
       ticketTypes: ticketTypesMock

@@ -434,7 +434,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                 const Text('Price starts from', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11)),
                 const SizedBox(height: 4),
                 Text(
-                  '\$${ev.price.toStringAsFixed(2)}',
+                  '₹${ev.price.toStringAsFixed(2)}',
                   style: const TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold, fontSize: 22, color: AppTheme.accentBlue),
                 ),
               ],

@@ -655,7 +655,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '\$${event.price.toStringAsFixed(2)}',
+                            '₹${event.price.toStringAsFixed(2)}',
                             style: const TextStyle(
                               fontFamily: 'Outfit',
                               fontWeight: FontWeight.bold,

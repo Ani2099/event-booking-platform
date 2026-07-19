@@ -555,8 +555,8 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
                     const SizedBox(height: 4),
                     Text(
                       _selectedSeats.isNotEmpty
-                          ? '\$${_calculateSubtotal().toStringAsFixed(2)}'
-                          : '\$0.00',
+                          ? '₹${_calculateSubtotal().toStringAsFixed(2)}'
+                          : '₹0.00',
                       style: const TextStyle(
                         fontFamily: 'Outfit',
                         fontWeight: FontWeight.bold,

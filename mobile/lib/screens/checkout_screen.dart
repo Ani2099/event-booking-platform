@@ -394,7 +394,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               );
             },
-            child: Text('\$${ride['fare']} • Book', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
+            child: Text('₹${ride['fare']} • Book', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
           ),
         ],
       ),
@@ -432,7 +432,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SnackBar(content: Text('Parking slot reserved successfully!'), backgroundColor: AppTheme.success),
               );
             },
-            child: Text('\$${park['pricePerHour']}/h • Hold', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
+            child: Text('₹${park['pricePerHour']}/h • Hold', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
           ),
         ],
       ),
@@ -730,17 +730,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   borderOpacity: 0.12,
                   child: Column(
                     children: [
-                      _buildCostRow('Subtotal', '\$${widget.subtotal.toStringAsFixed(2)}'),
+                      _buildCostRow('Subtotal', '₹${widget.subtotal.toStringAsFixed(2)}'),
                       const SizedBox(height: 12),
-                      _buildCostRow('Taxes & Fees (18%)', '\$${_taxes.toStringAsFixed(2)}'),
+                      _buildCostRow('Taxes & Fees (18%)', '₹${_taxes.toStringAsFixed(2)}'),
                       if (_discount > 0) ...[
                         const SizedBox(height: 12),
-                        _buildCostRow('Coupon Discount', '-\$${_discount.toStringAsFixed(2)}', color: AppTheme.success),
+                        _buildCostRow('Coupon Discount', '-₹${_discount.toStringAsFixed(2)}', color: AppTheme.success),
                       ],
                       const Divider(color: Colors.white10, height: 24),
                       _buildCostRow(
                         'Total Payable',
-                        '\$${_totalPrice.toStringAsFixed(2)}',
+                        '₹${_totalPrice.toStringAsFixed(2)}',
                         isTotal: true,
                       ),
                     ],

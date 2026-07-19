@@ -68,6 +68,12 @@ class AuthProvider extends ChangeNotifier {
       // Store credentials for biometric auto-login verification
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('saved_email', email);
+      
+      if (_rememberMe) {
+        await ApiService.saveCredentials(email, password);
+      } else {
+        await ApiService.clearCredentials();
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
